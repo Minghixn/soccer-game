@@ -22,6 +22,60 @@ import { DOSSIER_MAX_BYTES, DOSSIER_MAX_IMAGES, DossierError, GAME_PATH_MAX_BYTE
 const here = fileURLToPath(new URL('.', import.meta.url));
 const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
+// ---- Harbor Kick: Harbor Blues vs Crimson Rovers, a two-minute street-soccer match ----
+// This entrypoint hands in the game in game/ (index.html plus its ES modules in
+// game/src/: config, world, render, input, audio, shots and random) and the four
+// screenshots in screenshots/ (1-start, 2-play, 3-goal, 4-end; the first by name is
+// the cover). Before anything is copied, the pre-flight below checks the pieces the
+// dossier needs are actually here and prints what is being handed in, so a local
+// run shows the entry's shape instead of failing silently inside buildDossier.
+
+const HARBOR_KICK = {
+  title: 'Harbor Kick',
+  home: 'Harbor Blues',
+  away: 'Crimson Rovers',
+  matchSeconds: 120,
+  shots: ['1-start.jpg', '2-play.jpg', '3-goal.jpg', '4-end.jpg'],
+};
+
+/** Count the plain files under `dir`, at any depth, the way the dossier counts game/. */
+function countFiles(dir: string): number {
+  let total = 0;
+  const stack = [dir];
+  while (stack.length > 0) {
+    const current = stack.pop()!;
+    for (const entry of readdirSync(current, { withFileTypes: true })) {
+      if (entry.isDirectory()) stack.push(join(current, entry.name));
+      else if (entry.isFile()) total++;
+    }
+  }
+  return total;
+}
+
+/**
+ * Harbor Kick pre-flight: confirm game/index.html and every screenshot exist before
+ * the copy step, then print the build summary. A missing piece stops the run here
+ * with a plain message instead of a dossier refusal after the copy.
+ */
+function harborKickPreflight(): void {
+  const indexPath = join(here, 'game', 'index.html');
+  if (!existsSync(indexPath)) {
+    console.error('Harbor Kick: game/index.html is missing, nothing to hand in');
+    process.exit(1);
+  }
+  const missingShots = HARBOR_KICK.shots.filter((name) => !existsSync(join(here, 'screenshots', name)));
+  if (missingShots.length > 0) {
+    console.error(`Harbor Kick: screenshots missing: ${missingShots.join(', ')}`);
+    process.exit(1);
+  }
+  const gameFiles = countFiles(join(here, 'game'));
+  const shotFiles = readdirSync(join(here, 'screenshots')).filter((name) => !name.startsWith('.')).length;
+  console.log(`Harbor Kick: ${HARBOR_KICK.home} vs ${HARBOR_KICK.away}, ${HARBOR_KICK.matchSeconds / 60}-minute match`);
+  console.log(`Harbor Kick: handing in ${gameFiles} game files and ${shotFiles} screenshots to ${out}`);
+}
+
+harborKickPreflight();
+
 mkdirSync(out, { recursive: true });
 cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
 mkdirSync(join(out, 'screenshots'), { recursive: true });
